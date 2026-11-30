@@ -757,5 +757,23 @@ defmodule Electric.Postgres.ReplicationClient.MessageConverterTest do
 
       assert MapSet.equal?(affected, MapSet.new([]))
     end
+
+    # Postgres 18.0-18.6 (bug #19616) send a Stream Abort to a streaming-off subscriber
+    # for a large aborted transaction it never sent. These are the bytes that crash-looped
+    # a Sapien preview's Electric on 2026-11-30.
+    test "ignores a stream abort, since Electric never asks for streamed transactions", %{
+      converter: converter
+    } do
+      message =
+        Electric.Postgres.LogicalReplication.Decoder.decode(
+          <<65, 1, 202, 154, 226, 1, 202, 154, 227>>
+        )
+
+      {result, log} = with_log(fn -> MessageConverter.convert(message, converter) end)
+
+      assert result == {:buffering, converter}
+      assert log =~ "30055138"
+      assert log =~ "30055139"
+    end
   end
 end
