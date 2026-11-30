@@ -110,6 +110,24 @@ defmodule Electric.Postgres.LogicalReplication.Messages do
           }
   end
 
+  defmodule StreamAbort do
+    @moduledoc """
+    A Stream Abort message for a (sub)transaction streamed before it finished.
+
+    Electric never asks for streaming (it requests proto_version 1), so it only sees
+    this when Postgres 18.0-18.6 send one in error (bug #19616, fixed in 18.7).
+    `abort_lsn` and `abort_timestamp` are only present in protocol version 4.
+    """
+    defstruct([:xid, :subxid, :abort_lsn, :abort_timestamp])
+
+    @type t() :: %__MODULE__{
+            xid: Lsn.int32(),
+            subxid: Lsn.int32(),
+            abort_lsn: Lsn.t() | nil,
+            abort_timestamp: DateTime.t() | nil
+          }
+  end
+
   defmodule Unsupported do
     defstruct([:data])
 
@@ -132,6 +150,7 @@ defmodule Electric.Postgres.LogicalReplication.Messages do
           | Commit.t()
           | Message.t()
           | Origin.t()
+          | StreamAbort.t()
           | Relation.t()
           | Insert.t()
           | Update.t()

@@ -154,6 +154,27 @@ defmodule Electric.Postgres.LogicalReplication.DecoderTest do
            }
   end
 
+  # Captured from a Sapien preview on 2026-11-30: Postgres 18.4 sent this Stream Abort
+  # (subtransaction 30055139 of aborted transaction 30055138) to a proto_version 1,
+  # streaming-off subscriber. Postgres 18.0-18.6 do this (bug #19616, fixed in 18.7).
+  @unstreamed_stream_abort <<65, 1, 202, 154, 226, 1, 202, 154, 227>>
+
+  test "decodes a protocol 2-3 stream abort message" do
+    assert %{__struct__: struct, xid: 30_055_138, subxid: 30_055_139} =
+             decode(@unstreamed_stream_abort)
+
+    assert struct == Electric.Postgres.LogicalReplication.Messages.StreamAbort
+  end
+
+  test "decodes a protocol 4 stream abort message with its abort position and time" do
+    assert %{__struct__: struct, xid: 7, subxid: 8, abort_lsn: abort_lsn, abort_timestamp: ts} =
+             decode(<<65, 7::32, 8::32, 2::32, 100::32, 0::64>>)
+
+    assert struct == Electric.Postgres.LogicalReplication.Messages.StreamAbort
+    assert abort_lsn == lsn({2, 100})
+    assert ts == ~U[2000-01-01 00:00:00.000000Z]
+  end
+
   test "decodes type messages" do
     assert decode(
              <<89, 0, 0, 128, 52, 112, 117, 98, 108, 105, 99, 0, 101, 120, 97, 109, 112, 108, 101,

@@ -11,6 +11,7 @@ defmodule Electric.Postgres.LogicalReplication.Decoder do
     Update,
     Delete,
     Truncate,
+    StreamAbort,
     Type,
     Unsupported
   }
@@ -216,6 +217,22 @@ defmodule Electric.Postgres.LogicalReplication.Decoder do
       id: data_type_id,
       namespace: namespace,
       name: name
+    }
+  end
+
+  defp decode_message_impl(<<"A", xid::integer-32, subxid::integer-32>>) do
+    %StreamAbort{xid: xid, subxid: subxid}
+  end
+
+  defp decode_message_impl(
+         <<"A", xid::integer-32, subxid::integer-32, abort_lsn::binary-8,
+           abort_timestamp::integer-64>>
+       ) do
+    %StreamAbort{
+      xid: xid,
+      subxid: subxid,
+      abort_lsn: decode_lsn(abort_lsn),
+      abort_timestamp: pgtimestamp_to_timestamp(abort_timestamp)
     }
   end
 
