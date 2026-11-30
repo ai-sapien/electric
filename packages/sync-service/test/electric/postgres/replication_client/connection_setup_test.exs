@@ -61,4 +61,17 @@ defmodule Electric.Postgres.ReplicationClient.ConnectionSetupTest do
       assert updated_state.flushed_wal == expected_wal
     end
   end
+
+  describe "start_streaming/1" do
+    # MessageConverter ignores Stream Abort only because Electric never asks for streaming.
+    # If this query ever requests streaming, Stream Start/Commit/Abort need real handling.
+    test "requests protocol 1 without streaming" do
+      state = base_state(%{step: :ready_to_stream})
+
+      {:stream, query, [], _state} = ConnectionSetup.start_streaming(state)
+
+      assert query =~ "proto_version '1'"
+      refute query =~ "streaming"
+    end
+  end
 end

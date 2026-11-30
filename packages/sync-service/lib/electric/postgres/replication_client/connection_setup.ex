@@ -351,6 +351,10 @@ defmodule Electric.Postgres.ReplicationClient.ConnectionSetup do
   defp start_replication_slot_query(state) do
     Logger.debug("ReplicationClient step: start_replication_slot")
 
+    # Protocol 1 with no `streaming` option: Postgres sends each transaction whole, at commit.
+    # MessageConverter relies on this to ignore a Stream Abort (Postgres 18.0-18.6 bug #19616);
+    # requesting streaming would need Stream Start/Commit/Abort handling there first.
+    # Pinned by connection_setup_test.exs ("requests protocol 1 without streaming").
     query =
       "START_REPLICATION SLOT #{Utils.quote_name(state.slot_name)} LOGICAL 0/0 (proto_version '1', publication_names '#{state.publication_name}')"
 

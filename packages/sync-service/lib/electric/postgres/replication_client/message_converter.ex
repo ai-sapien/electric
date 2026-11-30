@@ -93,8 +93,9 @@ defmodule Electric.Postgres.ReplicationClient.MessageConverter do
   def convert(%LR.Origin{} = _msg, state), do: {:buffering, state}
   def convert(%LR.Type{}, state), do: {:buffering, state}
 
-  # Electric requests proto_version 1, so Postgres never streams a transaction to it and it
-  # holds no state for one. Postgres 18.0-18.6 still send a Stream Abort for a large aborted
+  # Electric requests proto_version 1 without streaming (ConnectionSetup's START_REPLICATION
+  # query, pinned by its test), so Postgres never streams a transaction to it and it holds no
+  # state for one. Postgres 18.0-18.6 still send a Stream Abort for a large aborted
   # transaction whose changes were discarded unsent (bug #19616, fixed in 18.7). Nothing of
   # that transaction reached Electric, so there is nothing to undo.
   def convert(%LR.StreamAbort{xid: xid, subxid: subxid}, state) do
